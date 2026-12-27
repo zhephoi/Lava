@@ -1,0 +1,1618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LAVA RUN – Don't Touch The Lava | Chips.gg</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-dark: #090606;
+      --panel-bg: rgba(18, 12, 11, 0.84);
+      --panel-border: rgba(255, 115, 36, 0.28);
+      --lava-orange: #ff5e1a;
+      --lava-gold: #ffb830;
+      --safe-green: #22c55e;
+      --danger-red: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      overflow-x: hidden;
+      background-color: var(--bg-dark);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Compact minimized stage by default (~390px-430px), expandable on demand */
+    .stage-shell {
+      position: relative;
+      width: 100%;
+      height: clamp(350px, 46vh, 430px);
+      border-radius: 1.5rem;
+      overflow: hidden;
+      border: 1px solid rgba(255, 115, 36, 0.35);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transition: height 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .stage-shell.expanded {
+      height: clamp(540px, 76vh, 820px);
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: manipulation;
+    }
+
+    .glass-panel {
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .glow-text-gold {
+      text-shadow: 0 0 18px rgba(255, 166, 43, 0.65), 0 0 36px rgba(255, 85, 0, 0.45);
+    }
+
+    .glow-text-green {
+      text-shadow: 0 0 16px rgba(34, 197, 94, 0.65);
+    }
+
+    .btn-primary-lava {
+      background: linear-gradient(135deg, #ff7a18 0%, #e11d48 100%);
+      box-shadow: 0 6px 24px rgba(255, 94, 26, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+    .btn-primary-lava:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+      box-shadow: 0 10px 28px rgba(255, 94, 26, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    }
+    .btn-primary-lava:active:not(:disabled) {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .btn-cashout {
+      background: linear-gradient(135deg, #10b981 0%, #059669 50%, #047857 100%);
+      box-shadow: 0 6px 26px rgba(16, 185, 129, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+      transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+    .btn-cashout:hover:not(:disabled) {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+      box-shadow: 0 10px 32px rgba(16, 185, 129, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+    .btn-cashout:active:not(:disabled) {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .btn-cashout:disabled,
+    .btn-primary-lava:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+
+    @keyframes pulseBorder {
+      0%, 100% { border-color: rgba(255, 150, 40, 0.45); }
+      50% { border-color: rgba(255, 150, 40, 0.95); }
+    }
+    .active-pulse {
+      animation: pulseBorder 1.8s ease-in-out infinite;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.9) translateY(10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .pop-in {
+      animation: popIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Hide number input spinners */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#090606] flex flex-col items-center px-3 py-3 sm:px-5 sm:py-4 gap-3">
+
+  <!-- Top Bar HUD -->
+  <header class="w-full max-w-5xl z-20 flex flex-wrap items-center justify-between gap-2">
+    <!-- Branding -->
+    <div class="glass-panel flex items-center gap-2.5 rounded-xl px-3 py-1.5 sm:px-4 sm:py-2">
+      <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-red-600 shadow-lg shadow-orange-600/30">
+        <!-- Flame SVG Icon -->
+        <svg class="h-5 w-5 text-white" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2c.3 3.2-1.8 5.2-3 6.8-.9 1.2-1.5 2.4-1.5 3.7 0 2.5 2 4.5 4.5 4.5s4.5-2 4.5-4.5c0-1.9-1-3.6-2.4-4.7 1.7.6 4.4 3.2 4.4 6.7C18.5 18.6 15.6 22 12 22s-6.5-3.4-6.5-7.5c0-4.4 3.1-7.9 6.5-12.5z"/>
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-sm sm:text-base font-black tracking-wider text-white">LAVA <span class="text-orange-400">RUN</span></span>
+          <span class="rounded bg-orange-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-orange-300 border border-orange-500/30">Chips.gg</span>
+        </div>
+        <div class="text-[10px] font-medium text-neutral-400 hidden sm:block">Don't Touch The Lava • Unlimited Run</div>
+      </div>
+    </div>
+
+    <!-- Center Status Pill -->
+    <div id="statusBanner" class="glass-panel rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-bold tracking-wide text-orange-200 flex items-center gap-2 transition-all">
+      <span id="statusDot" class="h-2.5 w-2.5 rounded-full bg-neutral-400"></span>
+      <span id="statusText">IDLE — Place bet & start your run</span>
+    </div>
+
+    <!-- Right: Wallet + Sound Toggle -->
+    <div class="flex items-center gap-2">
+      <div class="glass-panel flex items-center gap-2 rounded-xl px-3 py-1.5 sm:px-4 sm:py-2">
+        <span class="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold hidden sm:inline">Balance</span>
+        <span id="balanceDisplay" class="font-mono-num text-sm sm:text-base font-extrabold text-emerald-400">$1,000.00</span>
+      </div>
+      <button id="muteBtn" title="Toggle Sound" class="glass-panel flex h-10 w-10 items-center justify-center rounded-xl text-neutral-200 hover:text-orange-400 transition-colors cursor-pointer">
+        <!-- Sound On Icon -->
+        <svg id="soundOnIcon" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <!-- Sound Off Icon -->
+        <svg id="soundOffIcon" class="h-5 w-5 hidden text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Compact Casino Container -->
+  <main class="w-full max-w-5xl flex flex-col gap-3">
+    <!-- Compact Live Stats Strip -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div id="multiplierCard" class="glass-panel rounded-2xl px-4 py-2.5">
+        <div class="text-[10px] font-bold uppercase tracking-widest text-neutral-400">Multiplier</div>
+        <div class="flex items-baseline justify-between gap-2">
+          <span id="multiplierDisplay" class="font-mono-num text-2xl sm:text-3xl font-black text-amber-400 glow-text-gold">1.00x</span>
+          <span id="nextMultiplierDisplay" class="font-mono-num text-xs font-bold text-orange-300">Next 1.20x</span>
+        </div>
+      </div>
+
+      <div class="glass-panel rounded-2xl px-4 py-2.5">
+        <div class="text-[10px] font-bold uppercase tracking-widest text-neutral-400">Step / Point</div>
+        <div id="stepDisplay" class="font-mono-num text-xl sm:text-2xl font-extrabold text-white">0 <span class="text-xs text-orange-400 font-bold">(A)</span></div>
+      </div>
+
+      <div class="glass-panel rounded-2xl px-4 py-2.5">
+        <div class="text-[10px] font-bold uppercase tracking-widest text-neutral-400">Potential Payout</div>
+        <div id="payoutDisplay" class="font-mono-num text-xl sm:text-2xl font-extrabold text-emerald-400">$0.00</div>
+      </div>
+
+      <div class="glass-panel rounded-2xl px-4 py-2.5">
+        <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+          <span>Path</span>
+          <span id="safeRateBadge" class="text-emerald-400">85% Safe</span>
+        </div>
+        <div id="pathLog" class="font-mono-num text-sm font-bold text-orange-200 truncate mt-0.5">A</div>
+        <div class="text-[9px] font-mono-num text-neutral-500 truncate" id="seedDisplay">Seed: —</div>
+      </div>
+    </section>
+
+    <!-- Minimized Playable Canvas Stage -->
+    <section id="stageShell" class="stage-shell">
+      <!-- Stage Header Bar with Expand / Minimize Toggle -->
+      <div class="absolute top-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
+        <div class="glass-panel pointer-events-auto rounded-full px-3 py-1 text-[11px] font-semibold text-orange-200/90">
+          Click a glowing stone ahead to jump
+        </div>
+        <button id="toggleStageBtn" type="button" class="glass-panel pointer-events-auto flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold text-white hover:border-orange-400 hover:text-orange-300 transition-colors cursor-pointer">
+          <span id="toggleStageLabel">Expand View</span>
+        </button>
+      </div>
+
+      <!-- Full-screen Volcanic Game Canvas inside Stage -->
+      <canvas id="gameCanvas" class="w-full h-full"></canvas>
+
+      <!-- Subtle Heat Vignette Overlay -->
+      <div id="heatVignette" class="pointer-events-none absolute inset-0 z-10 transition-opacity duration-500"
+           style="background: radial-gradient(circle at 50% 50%, transparent 45%, rgba(160, 28, 0, 0.32) 100%);"></div>
+
+      <!-- Result Overlay Modal (Shown on DEAD or CASHED_OUT) -->
+      <div id="resultOverlay" class="absolute inset-0 z-30 hidden items-center justify-center p-4 bg-black/55 backdrop-blur-xs">
+        <div id="resultCard" class="glass-panel pop-in w-full max-w-sm rounded-3xl p-5 text-center border-2">
+          <div id="resultBadge" class="mx-auto mb-1.5 inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[11px] font-black uppercase tracking-widest">
+            STATUS
+          </div>
+          <h2 id="resultTitle" class="text-2xl sm:text-3xl font-black tracking-tight text-white">GAME OVER</h2>
+          <p id="resultSubtitle" class="mt-1 text-xs sm:text-sm text-neutral-300">You touched the lava!</p>
+
+          <div class="mt-3.5 grid grid-cols-3 gap-2 rounded-2xl bg-black/40 p-2.5 border border-white/10">
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-neutral-400">Moves</div>
+              <div id="resultMoves" class="font-mono-num text-base sm:text-lg font-extrabold text-white">0</div>
+            </div>
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-neutral-400">Multiplier</div>
+              <div id="resultMultiplier" class="font-mono-num text-base sm:text-lg font-extrabold text-amber-400">1.00x</div>
+            </div>
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-neutral-400" id="resultPayoutLabel">Lost</div>
+              <div id="resultPayout" class="font-mono-num text-base sm:text-lg font-extrabold text-red-400">$0.00</div>
+            </div>
+          </div>
+
+          <button id="overlayNewRoundBtn" class="btn-primary-lava mt-4 w-full rounded-2xl py-3 text-sm font-black uppercase tracking-wider text-white cursor-pointer">
+            Start New Run
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Control Dock -->
+    <footer class="w-full z-20">
+      <div class="glass-panel rounded-2xl p-3 sm:p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <!-- Bet Controls (Disabled during ACTIVE/ANIMATING) -->
+        <div class="flex flex-1 flex-wrap items-center gap-2">
+          <div class="flex flex-1 min-w-[140px] items-center rounded-xl bg-black/50 border border-white/10 px-3 py-2 focus-within:border-orange-500/70 transition-colors">
+            <span class="text-xs font-bold text-orange-400 mr-2">$</span>
+            <input id="betInput" type="number" min="1" step="1" value="25" class="w-full bg-transparent font-mono-num text-sm sm:text-base font-bold text-white outline-none" />
+            <div class="flex items-center gap-1 ml-2">
+              <button id="halfBetBtn" class="rounded-lg bg-white/10 hover:bg-white/20 px-2 py-1 text-[10px] font-bold text-neutral-200 cursor-pointer">½</button>
+              <button id="doubleBetBtn" class="rounded-lg bg-white/10 hover:bg-white/20 px-2 py-1 text-[10px] font-bold text-neutral-200 cursor-pointer">2×</button>
+              <button id="maxBetBtn" class="rounded-lg bg-white/10 hover:bg-white/20 px-2 py-1 text-[10px] font-bold text-orange-300 cursor-pointer">MAX</button>
+            </div>
+          </div>
+
+          <!-- Risk Selector -->
+          <div class="flex items-center rounded-xl bg-black/50 border border-white/10 p-1 gap-1" id="riskSelector">
+            <button data-risk="classic" class="risk-btn rounded-lg px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wide bg-orange-500 text-white cursor-pointer transition-all">Classic</button>
+            <button data-risk="volcanic" class="risk-btn rounded-lg px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wide text-neutral-400 hover:text-white cursor-pointer transition-all">Hot</button>
+            <button data-risk="inferno" class="risk-btn rounded-lg px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wide text-neutral-400 hover:text-white cursor-pointer transition-all">Inferno</button>
+          </div>
+        </div>
+
+        <!-- Primary Action Buttons -->
+        <div class="flex items-center gap-2 sm:min-w-[230px]">
+          <button id="startBtn" class="btn-primary-lava flex-1 rounded-xl px-5 py-3 text-sm sm:text-base font-black uppercase tracking-wider text-white cursor-pointer">
+            START RUN
+          </button>
+          <button id="cashoutBtn" class="btn-cashout hidden flex-1 rounded-xl px-5 py-3 text-sm sm:text-base font-black uppercase tracking-wider text-white cursor-pointer">
+            CASH OUT <span id="cashoutAmt" class="font-mono-num ml-1">$25.00</span>
+          </button>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Non-blocking Toast Message -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-40 hidden rounded-full bg-red-600/95 px-4 py-1.5 text-xs font-bold text-white shadow-xl border border-red-400/50"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. CONFIGURATION & MULTIPLIER PROGRESSION (UNLIMITED)
+      // =========================================================================
+      const GAME_STATES = {
+        IDLE: 'IDLE',
+        ACTIVE: 'ACTIVE',
+        ANIMATING: 'ANIMATING',
+        CASHED_OUT: 'CASHED_OUT',
+        DEAD: 'DEAD'
+      };
+
+      // Configurable base table (Start -> Move 10), then exponential scaling indefinitely
+      const BASE_MULTIPLIERS = [
+        1.00, 1.20, 1.50, 1.90, 2.40,
+        3.10, 4.00, 5.20, 6.80, 8.90, 11.50
+      ];
+
+      const RISK_CONFIG = {
+        classic: {
+          label: 'CLASSIC',
+          baseSafeChance: 0.85,
+          decayPerStep: 0.008,
+          minSafeChance: 0.62,
+          multScale: 1.00
+        },
+        volcanic: {
+          label: 'HOT',
+          baseSafeChance: 0.78,
+          decayPerStep: 0.010,
+          minSafeChance: 0.54,
+          multScale: 1.15
+        },
+        inferno: {
+          label: 'INFERNO',
+          baseSafeChance: 0.70,
+          decayPerStep: 0.012,
+          minSafeChance: 0.45,
+          multScale: 1.32
+        }
+      };
+
+      const HAZARD_TYPES = ['LAVA_CRUMBLE', 'VOLCANIC_CRACK', 'FALLING_ROCK', 'FIRE_TRAP'];
+
+      function getMultiplierForStep(step, riskKey = 'classic') {
+        const cfg = RISK_CONFIG[riskKey] || RISK_CONFIG.classic;
+        if (step <= 0) return 1.00;
+        let base;
+        if (step < BASE_MULTIPLIERS.length) {
+          base = BASE_MULTIPLIERS[step];
+        } else {
+          const extra = step - (BASE_MULTIPLIERS.length - 1);
+          base = BASE_MULTIPLIERS[BASE_MULTIPLIERS.length - 1] * Math.pow(1.30, extra);
+        }
+        // Apply risk multiplier bonus to steps > 0
+        return Math.max(1.01, Number((1 + (base - 1) * cfg.multScale).toFixed(2)));
+      }
+
+      function getSafeProbability(nextStep, riskKey = 'classic') {
+        const cfg = RISK_CONFIG[riskKey] || RISK_CONFIG.classic;
+        const p = cfg.baseSafeChance - (nextStep - 1) * cfg.decayPerStep;
+        return Math.max(cfg.minSafeChance, Math.min(0.95, p));
+      }
+
+      function stepToLabel(step) {
+        // Converts 0 -> A, 1 -> B, ... 25 -> Z, 26 -> AA, etc.
+        let n = step;
+        let label = '';
+        do {
+          label = String.fromCharCode(65 + (n % 26)) + label;
+          n = Math.floor(n / 26) - 1;
+        } while (n >= 0);
+        return label;
+      }
+
+      function formatCurrency(val) {
+        return '$' + val.toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+      }
+
+      // =========================================================================
+      // 2. WEB AUDIO API SYNTHESIZER (NO EXTERNAL URLs)
+      // =========================================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+        }
+
+        ensureContext() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+
+        toggleMute() {
+          this.muted = !this.muted;
+          return this.muted;
+        }
+
+        playJump() {
+          if (this.muted) return;
+          this.ensureContext();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(180, now);
+          osc.frequency.exponentialRampToValueAtTime(420, now + 0.16);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.14, now + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        }
+
+        playSafeLand(step) {
+          if (this.muted) return;
+          this.ensureContext();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+
+          // Stone thud
+          const thud = this.ctx.createOscillator();
+          const thudGain = this.ctx.createGain();
+          thud.type = 'sine';
+          thud.frequency.setValueAtTime(135, now);
+          thud.frequency.exponentialRampToValueAtTime(48, now + 0.12);
+          thudGain.gain.setValueAtTime(0.22, now);
+          thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          thud.connect(thudGain);
+          thudGain.connect(this.ctx.destination);
+          thud.start(now);
+          thud.stop(now + 0.15);
+
+          // Rising multiplier chime
+          const pitch = Math.min(1100, 340 + step * 38);
+          const chime = this.ctx.createOscillator();
+          const chimeGain = this.ctx.createGain();
+          chime.type = 'sine';
+          chime.frequency.setValueAtTime(pitch, now + 0.03);
+          chime.frequency.exponentialRampToValueAtTime(pitch * 1.25, now + 0.18);
+          chimeGain.gain.setValueAtTime(0.001, now + 0.03);
+          chimeGain.gain.linearRampToValueAtTime(0.13, now + 0.06);
+          chimeGain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+          chime.connect(chimeGain);
+          chimeGain.connect(this.ctx.destination);
+          chime.start(now + 0.03);
+          chime.stop(now + 0.36);
+        }
+
+        playDeath() {
+          if (this.muted) return;
+          this.ensureContext();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+
+          // Low explosion rumble
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(120, now);
+          osc.frequency.exponentialRampToValueAtTime(32, now + 0.55);
+          gain.gain.setValueAtTime(0.26, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.62);
+
+          // Lava sizzle noise burst
+          const bufferSize = this.ctx.sampleRate * 0.45;
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+          }
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(900, now);
+          filter.frequency.exponentialRampToValueAtTime(320, now + 0.45);
+          const nGain = this.ctx.createGain();
+          nGain.gain.setValueAtTime(0.18, now);
+          nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+          noise.connect(filter);
+          filter.connect(nGain);
+          nGain.connect(this.ctx.destination);
+          noise.start(now);
+        }
+
+        playCashout() {
+          if (this.muted) return;
+          this.ensureContext();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            const t = now + i * 0.085;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.14, t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.34);
+          });
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      // =========================================================================
+      // 3. CANVAS & DOM REFERENCES
+      // =========================================================================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const ui = {
+        stageShell: document.getElementById('stageShell'),
+        toggleStageBtn: document.getElementById('toggleStageBtn'),
+        toggleStageLabel: document.getElementById('toggleStageLabel'),
+        balance: document.getElementById('balanceDisplay'),
+        multiplier: document.getElementById('multiplierDisplay'),
+        nextMultiplier: document.getElementById('nextMultiplierDisplay'),
+        multiplierCard: document.getElementById('multiplierCard'),
+        step: document.getElementById('stepDisplay'),
+        payout: document.getElementById('payoutDisplay'),
+        pathLog: document.getElementById('pathLog'),
+        seed: document.getElementById('seedDisplay'),
+        safeRate: document.getElementById('safeRateBadge'),
+        statusBanner: document.getElementById('statusBanner'),
+        statusDot: document.getElementById('statusDot'),
+        statusText: document.getElementById('statusText'),
+        betInput: document.getElementById('betInput'),
+        halfBetBtn: document.getElementById('halfBetBtn'),
+        doubleBetBtn: document.getElementById('doubleBetBtn'),
+        maxBetBtn: document.getElementById('maxBetBtn'),
+        startBtn: document.getElementById('startBtn'),
+        cashoutBtn: document.getElementById('cashoutBtn'),
+        cashoutAmt: document.getElementById('cashoutAmt'),
+        muteBtn: document.getElementById('muteBtn'),
+        soundOnIcon: document.getElementById('soundOnIcon'),
+        soundOffIcon: document.getElementById('soundOffIcon'),
+        riskBtns: document.querySelectorAll('.risk-btn'),
+        resultOverlay: document.getElementById('resultOverlay'),
+        resultCard: document.getElementById('resultCard'),
+        resultBadge: document.getElementById('resultBadge'),
+        resultTitle: document.getElementById('resultTitle'),
+        resultSubtitle: document.getElementById('resultSubtitle'),
+        resultMoves: document.getElementById('resultMoves'),
+        resultMultiplier: document.getElementById('resultMultiplier'),
+        resultPayoutLabel: document.getElementById('resultPayoutLabel'),
+        resultPayout: document.getElementById('resultPayout'),
+        overlayNewRoundBtn: document.getElementById('overlayNewRoundBtn'),
+        heatVignette: document.getElementById('heatVignette'),
+        toast: document.getElementById('toast')
+      };
+
+      // =========================================================================
+      // 4. GAME STATE & WORLD DATA
+      // =========================================================================
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      const state = {
+        mode: GAME_STATES.IDLE,
+        balance: 1000.00,
+        bet: 25.00,
+        risk: 'classic',
+        step: 0,
+        multiplier: 1.00,
+        seed: '',
+        pathHistory: ['A'],
+        platforms: [], // All generated platforms by step
+        nextChoices: [], // Selectable platform objects for current step + 1
+        currentPlatform: null,
+        hoveredPlatform: null,
+        cameraY: 0,
+        targetCameraY: 0,
+        cameraX: 0,
+        targetCameraX: 0,
+        shakeTime: 0,
+        shakeMag: 0,
+        time: 0,
+        lavaOffset: 0,
+        lastHazard: null,
+        player: {
+          x: 0,
+          y: 0,
+          scaleX: 1,
+          scaleY: 1,
+          dead: false,
+          deathProgress: 0,
+          deathType: null,
+          capeTrail: []
+        },
+        anim: {
+          active: false,
+          t: 0,
+          duration: 0.48,
+          startX: 0,
+          startY: 0,
+          endX: 0,
+          endY: 0,
+          targetPlatform: null,
+          isSafe: true,
+          hazardType: null,
+          rockY: 0
+        },
+        particles: [],
+        embers: [],
+        floatingRocks: [],
+        eruptions: []
+      };
+
+      const STEP_SPACING_Y = 148;
+
+      // =========================================================================
+      // 5. UTILITY & TOAST HELPERS
+      // =========================================================================
+      let toastTimer = null;
+      function showToast(msg) {
+        ui.toast.textContent = msg;
+        ui.toast.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => ui.toast.classList.add('hidden'), 2200);
+      }
+
+      function generateRunSeed() {
+        const chars = 'abcdef0123456789';
+        let out = '';
+        for (let i = 0; i < 12; i++) out += chars[Math.floor(Math.random() * chars.length)];
+        return out;
+      }
+
+      function setState(newMode) {
+        state.mode = newMode;
+        updateHUD();
+      }
+
+      // =========================================================================
+      // 6. PROCEDURAL PLATFORM GENERATION
+      // =========================================================================
+      function createStoneShape(radius) {
+        const pts = [];
+        const count = 9;
+        for (let i = 0; i < count; i++) {
+          const angle = (i / count) * Math.PI * 2;
+          const jitter = 0.84 + Math.random() * 0.24;
+          pts.push({
+            x: Math.cos(angle) * radius * jitter,
+            y: Math.sin(angle) * radius * 0.56 * jitter
+          });
+        }
+        return pts;
+      }
+
+      function createPlatform(step, x, y, status = 'CHOICE') {
+        const radius = step === 0 ? 52 : (40 + Math.random() * 8);
+        return {
+          id: `${step}_${Math.random().toString(36).slice(2, 7)}`,
+          step,
+          label: stepToLabel(step),
+          x,
+          y,
+          radius,
+          status, // 'CURRENT' | 'SAFE_VISITED' | 'CHOICE' | 'DEADLY' | 'PAST_SKIPPED'
+          shape: createStoneShape(radius),
+          crackSeed: Math.random() * 100,
+          bobPhase: Math.random() * Math.PI * 2,
+          hazardType: null,
+          crumble: 0,
+          crackOpen: 0,
+          fireBurst: 0
+        };
+      }
+
+      function generateNextChoices(fromPlatform) {
+        const nextStep = fromPlatform.step + 1;
+        const count = Math.random() < 0.35 ? 2 : 3;
+        const maxSpan = Math.min(260, Math.max(175, width * 0.28));
+        const newY = fromPlatform.y - STEP_SPACING_Y;
+        const choices = [];
+
+        for (let i = 0; i < count; i++) {
+          let offsetX = 0;
+          if (count === 2) {
+            offsetX = (i === 0 ? -1 : 1) * (maxSpan * 0.52 + (Math.random() - 0.5) * 20);
+          } else {
+            offsetX = (i - 1) * (maxSpan * 0.82) + (Math.random() - 0.5) * 22;
+          }
+          // Gentle river meander clamped inside cliff walls
+          const x = Math.max(-240, Math.min(240, fromPlatform.x * 0.45 + offsetX));
+          const p = createPlatform(nextStep, x, newY, 'CHOICE');
+          choices.push(p);
+          state.platforms.push(p);
+        }
+
+        state.nextChoices = choices;
+      }
+
+      function initFreshWorld() {
+        state.platforms = [];
+        state.nextChoices = [];
+        state.hoveredPlatform = null;
+        state.step = 0;
+        state.multiplier = getMultiplierForStep(0, state.risk);
+        state.pathHistory = ['A'];
+        state.seed = generateRunSeed();
+        state.lastHazard = null;
+        state.particles = [];
+        state.eruptions = [];
+
+        const startPlat = createPlatform(0, 0, 0, 'CURRENT');
+        state.currentPlatform = startPlat;
+        state.platforms.push(startPlat);
+
+        state.player.x = startPlat.x;
+        state.player.y = startPlat.y;
+        state.player.scaleX = 1;
+        state.player.scaleY = 1;
+        state.player.dead = false;
+        state.player.deathProgress = 0;
+        state.player.deathType = null;
+        state.player.capeTrail = [];
+
+        generateNextChoices(startPlat);
+
+        state.cameraX = 0;
+        state.targetCameraX = 0;
+        state.cameraY = startPlat.y - STEP_SPACING_Y * 0.65;
+        state.targetCameraY = state.cameraY;
+
+        // Seed ambient embers
+        state.embers = [];
+        for (let i = 0; i < 42; i++) {
+          state.embers.push({
+            x: (Math.random() - 0.5) * width * 1.1,
+            y: Math.random() * height,
+            r: 1.2 + Math.random() * 2.8,
+            vy: 28 + Math.random() * 68,
+            vx: (Math.random() - 0.5) * 24,
+            alpha: 0.3 + Math.random() * 0.7,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      // =========================================================================
+      // 7. PARTICLES & EFFECTS
+      // =========================================================================
+      function spawnBurst(x, y, count, color, speed = 150, life = 0.6) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const spd = speed * (0.35 + Math.random() * 0.85);
+          state.particles.push({
+            x, y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 45,
+            r: 2 + Math.random() * 4.5,
+            color,
+            life,
+            maxLife: life,
+            gravity: 240
+          });
+        }
+      }
+
+      function addScreenShake(mag = 10, duration = 0.32) {
+        state.shakeMag = mag;
+        state.shakeTime = duration;
+      }
+
+      // =========================================================================
+      // 8. CORE GAME ACTIONS & STRICT STATE MACHINE
+      // =========================================================================
+      function startNewRound() {
+        const betVal = parseFloat(ui.betInput.value);
+        if (isNaN(betVal) || betVal <= 0) {
+          showToast('Enter a valid bet amount.');
+          return;
+        }
+        if (betVal > state.balance) {
+          showToast('Insufficient balance for this bet.');
+          return;
+        }
+
+        // Only allow starting from IDLE, CASHED_OUT, or DEAD
+        if (state.mode === GAME_STATES.ACTIVE || state.mode === GAME_STATES.ANIMATING) {
+          return;
+        }
+
+        state.bet = Number(betVal.toFixed(2));
+        state.balance = Number((state.balance - state.bet).toFixed(2));
+
+        hideResultOverlay();
+        initFreshWorld();
+        setState(GAME_STATES.ACTIVE);
+        sound.playJump();
+      }
+
+      function selectDestination(targetPlatform) {
+        if (state.mode !== GAME_STATES.ACTIVE) return;
+        if (!targetPlatform || !state.nextChoices.includes(targetPlatform)) return;
+
+        // STRICT TRANSITION: ACTIVE -> ANIMATING
+        setState(GAME_STATES.ANIMATING);
+        state.hoveredPlatform = null;
+
+        // Mark other choices in this row as skipped
+        state.nextChoices.forEach((p) => {
+          if (p !== targetPlatform) p.status = 'PAST_SKIPPED';
+        });
+
+        // INDEPENDENT RNG RESOLUTION (Separated from animation)
+        const nextStep = state.step + 1;
+        const safeChance = getSafeProbability(nextStep, state.risk);
+        const roll = Math.random();
+        const isSafe = roll < safeChance;
+        const hazardType = isSafe ? null : HAZARD_TYPES[Math.floor(Math.random() * HAZARD_TYPES.length)];
+
+        state.anim = {
+          active: true,
+          t: 0,
+          duration: 0.46,
+          startX: state.player.x,
+          startY: state.player.y,
+          endX: targetPlatform.x,
+          endY: targetPlatform.y,
+          targetPlatform,
+          isSafe,
+          hazardType,
+          rockY: targetPlatform.y - 360
+        };
+
+        sound.playJump();
+      }
+
+      function resolveLanding() {
+        const { targetPlatform, isSafe, hazardType } = state.anim;
+        state.anim.active = false;
+
+        if (isSafe) {
+          // Mark previous current platform as visited safe
+          if (state.currentPlatform) state.currentPlatform.status = 'SAFE_VISITED';
+
+          // Advance indefinitely: Point B becomes the new starting point!
+          state.currentPlatform = targetPlatform;
+          targetPlatform.status = 'CURRENT';
+          state.step += 1;
+          state.multiplier = getMultiplierForStep(state.step, state.risk);
+          state.pathHistory.push(targetPlatform.label);
+
+          state.player.x = targetPlatform.x;
+          state.player.y = targetPlatform.y;
+          state.player.scaleX = 1.25;
+          state.player.scaleY = 0.78;
+
+          spawnBurst(targetPlatform.x, targetPlatform.y + 6, 16, '#ffb830', 115, 0.48);
+          spawnBurst(targetPlatform.x, targetPlatform.y + 8, 10, '#d6d3d1', 80, 0.4);
+          sound.playSafeLand(state.step);
+
+          // Procedurally generate the next forward row of platforms
+          generateNextChoices(targetPlatform);
+
+          // Trim very old platforms far behind camera to keep 60fps indefinitely
+          if (state.platforms.length > 90) {
+            state.platforms = state.platforms.filter((p) => p.step >= state.step - 10);
+          }
+
+          // Smooth camera follow
+          state.targetCameraX = targetPlatform.x * 0.4;
+          state.targetCameraY = targetPlatform.y - STEP_SPACING_Y * 0.65;
+
+          // CRITICAL: Keep run ACTIVE forever until user cashes out or dies
+          setState(GAME_STATES.ACTIVE);
+        } else {
+          // DEADLY RESULT
+          targetPlatform.status = 'DEADLY';
+          targetPlatform.hazardType = hazardType;
+          state.lastHazard = hazardType;
+
+          state.player.x = targetPlatform.x;
+          state.player.y = targetPlatform.y;
+          state.player.dead = true;
+          state.player.deathProgress = 0;
+          state.player.deathType = hazardType;
+
+          addScreenShake(16, 0.55);
+          spawnBurst(targetPlatform.x, targetPlatform.y, 40, '#ff4d00', 220, 0.85);
+          spawnBurst(targetPlatform.x, targetPlatform.y, 24, '#ffd000', 170, 0.65);
+          sound.playDeath();
+
+          // STRICT TRANSITION: ANIMATING -> DEAD
+          setState(GAME_STATES.DEAD);
+          showResultOverlay('DEAD');
+        }
+      }
+
+      function cashOut() {
+        if (state.mode !== GAME_STATES.ACTIVE) return;
+        const payout = Number((state.bet * state.multiplier).toFixed(2));
+        state.balance = Number((state.balance + payout).toFixed(2));
+
+        spawnBurst(state.player.x, state.player.y - 10, 34, '#22c55e', 190, 0.78);
+        spawnBurst(state.player.x, state.player.y - 14, 22, '#fbbf24', 150, 0.65);
+        sound.playCashout();
+
+        // STRICT TRANSITION: ACTIVE -> CASHED_OUT
+        setState(GAME_STATES.CASHED_OUT);
+        showResultOverlay('CASHED_OUT', payout);
+      }
+
+      // =========================================================================
+      // 9. HUD & RESULT OVERLAY
+      // =========================================================================
+      function updateHUD() {
+        ui.balance.textContent = formatCurrency(state.balance);
+        ui.multiplier.textContent = `${state.multiplier.toFixed(2)}x`;
+
+        const nextMult = getMultiplierForStep(state.step + 1, state.risk);
+        ui.nextMultiplier.textContent = `${nextMult.toFixed(2)}x`;
+
+        ui.step.innerHTML = `${state.step} <span class="text-xs text-orange-400 font-bold">(${stepToLabel(state.step)})</span>`;
+
+        const currentPayout = state.mode === GAME_STATES.ACTIVE || state.mode === GAME_STATES.ANIMATING
+          ? state.bet * state.multiplier
+          : 0;
+        ui.payout.textContent = formatCurrency(currentPayout);
+        ui.cashoutAmt.textContent = formatCurrency(state.bet * state.multiplier);
+
+        const safePct = Math.round(getSafeProbability(state.step + 1, state.risk) * 100);
+        ui.safeRate.textContent = `${safePct}% Safe`;
+
+        const recentPath = state.pathHistory.slice(-7).join(' → ');
+        ui.pathLog.textContent = recentPath || 'A';
+        ui.seed.textContent = state.seed ? `Seed: ${state.seed}` : 'Seed: —';
+
+        // Heat intensity grows with step count
+        const heatAlpha = Math.min(0.75, 0.25 + state.step * 0.03);
+        ui.heatVignette.style.background = `radial-gradient(circle at 50% 50%, transparent ${Math.max(28, 48 - state.step)}%, rgba(200, 32, 0, ${heatAlpha}) 100%)`;
+
+        // Controls toggle
+        const isRunning = state.mode === GAME_STATES.ACTIVE || state.mode === GAME_STATES.ANIMATING;
+        ui.startBtn.classList.toggle('hidden', isRunning);
+        ui.cashoutBtn.classList.toggle('hidden', !isRunning);
+        ui.cashoutBtn.disabled = state.mode !== GAME_STATES.ACTIVE;
+
+        ui.betInput.disabled = isRunning;
+        ui.halfBetBtn.disabled = isRunning;
+        ui.doubleBetBtn.disabled = isRunning;
+        ui.maxBetBtn.disabled = isRunning;
+        ui.riskBtns.forEach((b) => { b.disabled = isRunning; });
+
+        // Multiplier card pulse
+        ui.multiplierCard.classList.toggle('active-pulse', state.mode === GAME_STATES.ACTIVE);
+
+        // Status banner
+        if (state.mode === GAME_STATES.IDLE) {
+          ui.statusDot.className = 'h-2.5 w-2.5 rounded-full bg-neutral-400';
+          ui.statusText.textContent = 'IDLE — Place bet & start your run';
+        } else if (state.mode === GAME_STATES.ACTIVE) {
+          ui.statusDot.className = 'h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse';
+          ui.statusText.textContent = `ACTIVE — Pick next stone or Cash Out (${state.multiplier.toFixed(2)}x)`;
+        } else if (state.mode === GAME_STATES.ANIMATING) {
+          ui.statusDot.className = 'h-2.5 w-2.5 rounded-full bg-amber-400 animate-ping';
+          ui.statusText.textContent = 'JUMPING — Checking platform stability...';
+        } else if (state.mode === GAME_STATES.CASHED_OUT) {
+          ui.statusDot.className = 'h-2.5 w-2.5 rounded-full bg-emerald-400';
+          ui.statusText.textContent = 'WIN — Cashed out safely!';
+        } else if (state.mode === GAME_STATES.DEAD) {
+          ui.statusDot.className = 'h-2.5 w-2.5 rounded-full bg-red-500';
+          ui.statusText.textContent = 'GAME OVER — LOST in the lava';
+        }
+      }
+
+      const HAZARD_DESCRIPTIONS = {
+        LAVA_CRUMBLE: 'The stone crumbled into molten lava!',
+        VOLCANIC_CRACK: 'A volcanic fissure opened beneath you!',
+        FALLING_ROCK: 'Crushed by a falling volcanic boulder!',
+        FIRE_TRAP: 'A hidden fire vent erupted beneath you!'
+      };
+
+      function showResultOverlay(outcome, payout = 0) {
+        ui.resultOverlay.classList.remove('hidden');
+        ui.resultOverlay.classList.add('flex');
+
+        ui.resultMoves.textContent = String(state.step);
+        ui.resultMultiplier.textContent = `${state.multiplier.toFixed(2)}x`;
+
+        if (outcome === 'CASHED_OUT') {
+          ui.resultCard.className = 'glass-panel pop-in pointer-events-auto w-full max-w-sm rounded-3xl p-6 text-center border-2 border-emerald-500/70 shadow-2xl shadow-emerald-900/40';
+          ui.resultBadge.className = 'mx-auto mb-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-black uppercase tracking-widest bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+          ui.resultBadge.textContent = 'WON • CASHED OUT';
+          ui.resultTitle.textContent = 'ESCAPED THE LAVA!';
+          ui.resultSubtitle.textContent = `Reached Point ${stepToLabel(state.step)} safely.`;
+          ui.resultPayoutLabel.textContent = 'Payout';
+          ui.resultPayout.textContent = formatCurrency(payout);
+          ui.resultPayout.className = 'font-mono-num text-lg font-extrabold text-emerald-400';
+        } else {
+          ui.resultCard.className = 'glass-panel pop-in pointer-events-auto w-full max-w-sm rounded-3xl p-6 text-center border-2 border-red-500/70 shadow-2xl shadow-red-900/50';
+          ui.resultBadge.className = 'mx-auto mb-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-black uppercase tracking-widest bg-red-500/20 text-red-300 border border-red-500/40';
+          ui.resultBadge.textContent = 'LOST • GAME OVER';
+          ui.resultTitle.textContent = 'GAME OVER';
+          ui.resultSubtitle.textContent = HAZARD_DESCRIPTIONS[state.lastHazard] || 'You touched the lava!';
+          ui.resultPayoutLabel.textContent = 'Lost';
+          ui.resultPayout.textContent = `-${formatCurrency(state.bet)}`;
+          ui.resultPayout.className = 'font-mono-num text-lg font-extrabold text-red-400';
+        }
+      }
+
+      function hideResultOverlay() {
+        ui.resultOverlay.classList.add('hidden');
+        ui.resultOverlay.classList.remove('flex');
+      }
+
+      // =========================================================================
+      // 10. COORDINATE CONVERSION & INPUT HANDLING
+      // =========================================================================
+      function getCanvasPoint(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+        const clientY = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+        if (rect.width <= 0 || rect.height <= 0) return { x: 0, y: 0 };
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        const px = ((clientX - rect.left) * scaleX) / dpr;
+        const py = ((clientY - rect.top) * scaleY) / dpr;
+        return { x: px, y: py };
+      }
+
+      function worldToScreen(wx, wy) {
+        const sx = (wx - state.cameraX) + width * 0.5;
+        const sy = (wy - state.cameraY) + height * 0.58;
+        return { x: sx, y: sy };
+      }
+
+      function screenToWorld(sx, sy) {
+        const wx = (sx - width * 0.5) + state.cameraX;
+        const wy = (sy - height * 0.58) + state.cameraY;
+        return { x: wx, y: wy };
+      }
+
+      function findPlatformAt(sx, sy) {
+        if (state.mode !== GAME_STATES.ACTIVE) return null;
+        const w = screenToWorld(sx, sy);
+        for (const p of state.nextChoices) {
+          const dx = w.x - p.x;
+          const dy = w.y - p.y;
+          // Generous elliptical hitbox aligned with rendered platform & letter badge
+          const rx = p.radius + 22;
+          const ry = p.radius * 0.85 + 22;
+          if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1) {
+            return p;
+          }
+        }
+        return null;
+      }
+
+      let lastTouchSelectTime = 0;
+
+      canvas.addEventListener('pointermove', (e) => {
+        const pt = getCanvasPoint(e);
+        const hit = findPlatformAt(pt.x, pt.y);
+        state.hoveredPlatform = hit;
+        canvas.style.cursor = hit ? 'pointer' : 'default';
+      });
+
+      canvas.addEventListener('pointerleave', () => {
+        state.hoveredPlatform = null;
+        canvas.style.cursor = 'default';
+      });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (state.mode !== GAME_STATES.ACTIVE) return;
+        const pt = getCanvasPoint(e);
+        const hit = findPlatformAt(pt.x, pt.y);
+        if (hit) {
+          if (e.pointerType === 'touch') {
+            lastTouchSelectTime = performance.now();
+            e.preventDefault();
+          }
+          selectDestination(hit);
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('click', (e) => {
+        if (state.mode !== GAME_STATES.ACTIVE) return;
+        // Guard against synthetic click right after touch pointerdown
+        if (performance.now() - lastTouchSelectTime < 350) return;
+        const pt = getCanvasPoint(e);
+        const hit = findPlatformAt(pt.x, pt.y);
+        if (hit) selectDestination(hit);
+      });
+
+      // UI Button Listeners
+      ui.startBtn.addEventListener('click', startNewRound);
+      ui.overlayNewRoundBtn.addEventListener('click', startNewRound);
+      ui.cashoutBtn.addEventListener('click', cashOut);
+
+      ui.halfBetBtn.addEventListener('click', () => {
+        const v = Math.max(1, Number((parseFloat(ui.betInput.value || 1) / 2).toFixed(2)));
+        ui.betInput.value = v;
+      });
+      ui.doubleBetBtn.addEventListener('click', () => {
+        const v = Math.min(state.balance, Number((parseFloat(ui.betInput.value || 1) * 2).toFixed(2)));
+        ui.betInput.value = Math.max(1, v);
+      });
+      ui.maxBetBtn.addEventListener('click', () => {
+        ui.betInput.value = Math.max(1, Number(state.balance.toFixed(2)));
+      });
+
+      ui.muteBtn.addEventListener('click', () => {
+        const muted = sound.toggleMute();
+        ui.soundOnIcon.classList.toggle('hidden', muted);
+        ui.soundOffIcon.classList.toggle('hidden', !muted);
+      });
+
+      ui.toggleStageBtn.addEventListener('click', () => {
+        const expanded = ui.stageShell.classList.toggle('expanded');
+        ui.toggleStageLabel.textContent = expanded ? 'Minimize View' : 'Expand View';
+        requestAnimationFrame(() => resize());
+      });
+
+      ui.riskBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (state.mode === GAME_STATES.ACTIVE || state.mode === GAME_STATES.ANIMATING) return;
+          state.risk = btn.dataset.risk;
+          ui.riskBtns.forEach((b) => {
+            const active = b === btn;
+            b.className = active
+              ? 'risk-btn rounded-lg px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wide bg-orange-500 text-white cursor-pointer transition-all'
+              : 'risk-btn rounded-lg px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wide text-neutral-400 hover:text-white cursor-pointer transition-all';
+          });
+          updateHUD();
+        });
+      });
+
+      // Resize Handler
+      function resize() {
+        const stage = canvas.parentElement;
+        const rect = stage ? stage.getBoundingClientRect() : canvas.getBoundingClientRect();
+        width = Math.max(240, Math.floor(rect.width || window.innerWidth));
+        height = Math.max(220, Math.floor(rect.height || window.innerHeight));
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.style.width = '100%';
+        canvas.style.height = '100%';
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resize);
+      if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+        const stageObserver = new ResizeObserver(() => resize());
+        stageObserver.observe(canvas.parentElement);
+      }
+
+      // =========================================================================
+      // 11. RENDERING FUNCTIONS
+      // =========================================================================
+      function drawLavaBackground(t) {
+        // Deep molten base gradient
+        const grad = ctx.createLinearGradient(0, 0, 0, height);
+        const intensity = Math.min(1, state.step / 18);
+        grad.addColorStop(0, `rgb(${48 + intensity * 38}, 10, 4)`);
+        grad.addColorStop(0.5, `rgb(${120 + intensity * 50}, 28, 6)`);
+        grad.addColorStop(1, `rgb(${195 + intensity * 40}, 62, 10)`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, height);
+
+        // Flowing glowing magma veins (scrolling smoothly with camera + time)
+        ctx.save();
+        const flowY = (t * 28 - state.cameraY * 0.6) % 240;
+        for (let i = -2; i < Math.ceil(height / 120) + 3; i++) {
+          const yBase = i * 120 + (flowY % 120);
+          ctx.beginPath();
+          for (let x = 0; x <= width + 40; x += 40) {
+            const wave = Math.sin(x * 0.008 + t * 0.9 + i * 1.4) * 26
+              + Math.cos(x * 0.015 - t * 0.6 + i) * 14;
+            if (x === 0) ctx.moveTo(x, yBase + wave);
+            else ctx.lineTo(x, yBase + wave);
+          }
+          ctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 130, 20, 0.34)' : 'rgba(255, 200, 60, 0.22)';
+          ctx.lineWidth = i % 2 === 0 ? 22 : 10;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Dark volcanic canyon cliff walls along left & right edges
+        const cliffWidth = Math.max(24, width * 0.14);
+        const scrollCliff = (-state.cameraY * 0.85) % 180;
+
+        for (const side of [-1, 1]) {
+          ctx.save();
+          ctx.beginPath();
+          const startX = side === -1 ? 0 : width;
+          ctx.moveTo(startX, 0);
+          for (let y = -180; y <= height + 180; y += 45) {
+            const wy = y + scrollCliff;
+            const jag = Math.sin(y * 0.03 + side * 4) * 18 + Math.cos(y * 0.07) * 10;
+            const px = side === -1 ? cliffWidth + jag : width - cliffWidth - jag;
+            ctx.lineTo(px, wy);
+          }
+          ctx.lineTo(startX, height + 200);
+          ctx.closePath();
+
+          const cliffGrad = ctx.createLinearGradient(
+            side === -1 ? 0 : width, 0,
+            side === -1 ? cliffWidth + 24 : width - cliffWidth - 24, 0
+          );
+          cliffGrad.addColorStop(0, '#090505');
+          cliffGrad.addColorStop(0.75, '#1d100d');
+          cliffGrad.addColorStop(1, '#3b180e');
+          ctx.fillStyle = cliffGrad;
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(255, 100, 20, 0.32)';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function drawPlatform(p, isHovered) {
+        const bob = Math.sin(state.time * 2.2 + p.bobPhase) * (p.status === 'CHOICE' ? 3 : 1.2);
+        const pos = worldToScreen(p.x, p.y + bob);
+        if (pos.y < -120 || pos.y > height + 120) return;
+
+        ctx.save();
+        ctx.translate(pos.x, pos.y);
+
+        const crumbleScale = p.status === 'DEADLY' ? Math.max(0.25, 1 - p.crumble) : 1;
+        ctx.scale(crumbleScale, crumbleScale);
+
+        // Lava glow ring beneath stone
+        const glowRadius = p.radius * (isHovered ? 1.48 : 1.25);
+        const glowGrad = ctx.createRadialGradient(0, 6, p.radius * 0.3, 0, 6, glowRadius);
+        if (p.status === 'CHOICE') {
+          glowGrad.addColorStop(0, isHovered ? 'rgba(255, 220, 90, 0.65)' : 'rgba(255, 145, 30, 0.38)');
+          glowGrad.addColorStop(1, 'rgba(255, 60, 0, 0)');
+        } else if (p.status === 'CURRENT') {
+          glowGrad.addColorStop(0, 'rgba(52, 211, 153, 0.45)');
+          glowGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+        } else if (p.status === 'DEADLY') {
+          glowGrad.addColorStop(0, 'rgba(239, 68, 68, 0.85)');
+          glowGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        } else {
+          glowGrad.addColorStop(0, 'rgba(255, 90, 20, 0.22)');
+          glowGrad.addColorStop(1, 'rgba(255, 90, 20, 0)');
+        }
+        ctx.fillStyle = glowGrad;
+        ctx.beginPath();
+        ctx.ellipse(0, 8, glowRadius, glowRadius * 0.62, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3D Stone extruded base
+        ctx.fillStyle = '#181110';
+        ctx.beginPath();
+        p.shape.forEach((pt, idx) => {
+          if (idx === 0) ctx.moveTo(pt.x, pt.y + 14);
+          else ctx.lineTo(pt.x, pt.y + 14);
+        });
+        ctx.closePath();
+        ctx.fill();
+
+        // Stone top surface
+        ctx.beginPath();
+        p.shape.forEach((pt, idx) => {
+          if (idx === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        });
+        ctx.closePath();
+
+        if (p.status === 'PAST_SKIPPED') {
+          ctx.fillStyle = '#251c1b';
+          ctx.globalAlpha = 0.55;
+        } else if (p.status === 'DEADLY') {
+          ctx.fillStyle = '#4c1111';
+        } else if (p.status === 'CURRENT') {
+          ctx.fillStyle = '#36312e';
+        } else if (p.status === 'SAFE_VISITED') {
+          ctx.fillStyle = '#2e2926';
+        } else {
+          ctx.fillStyle = isHovered ? '#4e4139' : '#3d332f';
+        }
+        ctx.fill();
+
+        // Crisp rim highlight
+        ctx.lineWidth = isHovered ? 3.5 : 2;
+        if (p.status === 'CHOICE') {
+          ctx.strokeStyle = isHovered ? '#fde047' : 'rgba(255, 168, 52, 0.8)';
+        } else if (p.status === 'CURRENT') {
+          ctx.strokeStyle = '#34d399';
+        } else if (p.status === 'DEADLY') {
+          ctx.strokeStyle = '#ef4444';
+        } else {
+          ctx.strokeStyle = 'rgba(255, 140, 80, 0.25)';
+        }
+        ctx.stroke();
+
+        // Inner volcanic crack lines
+        ctx.strokeStyle = p.status === 'DEADLY' ? '#ff4d00' : 'rgba(255, 120, 30, 0.28)';
+        ctx.lineWidth = p.status === 'DEADLY' ? 3 : 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-p.radius * 0.45, -2);
+        ctx.lineTo(-4, 4);
+        ctx.lineTo(p.radius * 0.35, -5);
+        ctx.moveTo(-4, 4);
+        ctx.lineTo(8, p.radius * 0.28);
+        ctx.stroke();
+
+        // Step Letter Label on platform
+        ctx.globalAlpha = p.status === 'PAST_SKIPPED' ? 0.35 : 0.9;
+        ctx.font = '800 13px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = p.status === 'CURRENT' ? '#6ee7b7' : (isHovered ? '#fef08a' : '#e5e7eb');
+        ctx.fillText(p.label, 0, -2);
+
+        // Selectable pulsing target ring for ACTIVE choices
+        if (p.status === 'CHOICE' && state.mode === GAME_STATES.ACTIVE) {
+          const pulse = 1 + Math.sin(state.time * 5 + p.bobPhase) * 0.08;
+          ctx.strokeStyle = isHovered ? 'rgba(254, 240, 138, 0.95)' : 'rgba(255, 165, 45, 0.55)';
+          ctx.lineWidth = isHovered ? 2.5 : 1.5;
+          ctx.setLineDash([6, 5]);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.radius * 1.12 * pulse, p.radius * 0.68 * pulse, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Fire trap burst visual
+        if (p.status === 'DEADLY' && p.hazardType === 'FIRE_TRAP') {
+          const fGrad = ctx.createRadialGradient(0, -10, 4, 0, -10, p.radius * 1.15);
+          fGrad.addColorStop(0, 'rgba(255, 255, 180, 0.95)');
+          fGrad.addColorStop(0.5, 'rgba(255, 90, 0, 0.75)');
+          fGrad.addColorStop(1, 'rgba(255, 0, 0, 0)');
+          ctx.fillStyle = fGrad;
+          ctx.beginPath();
+          ctx.arc(0, -12, p.radius * 1.15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      function drawPathConnections() {
+        if (!state.currentPlatform || state.mode !== GAME_STATES.ACTIVE) return;
+        const from = worldToScreen(state.currentPlatform.x, state.currentPlatform.y);
+        for (const p of state.nextChoices) {
+          const to = worldToScreen(p.x, p.y);
+          const hovered = p === state.hoveredPlatform;
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(from.x, from.y - 8);
+          const cx = (from.x + to.x) * 0.5;
+          const cy = Math.min(from.y, to.y) - 18;
+          ctx.quadraticCurveTo(cx, cy, to.x, to.y + 8);
+          ctx.setLineDash([6, 8]);
+          ctx.lineDashOffset = -state.time * 28;
+          ctx.strokeStyle = hovered ? 'rgba(254, 240, 138, 0.9)' : 'rgba(255, 165, 50, 0.42)';
+          ctx.lineWidth = hovered ? 3 : 2;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function drawPlayer() {
+        const p = state.player;
+        const pos = worldToScreen(p.x, p.y);
+
+        // Shadow on platform
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.beginPath();
+        const shadowScale = state.anim.active ? 0.6 : 1;
+        ctx.ellipse(pos.x, pos.y + 6, 15 * shadowScale, 7 * shadowScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Jump arc elevation
+        let jumpOffsetY = 0;
+        if (state.anim.active) {
+          jumpOffsetY = -Math.sin(state.anim.t * Math.PI) * 78;
+        } else if (!p.dead) {
+          jumpOffsetY = -Math.abs(Math.sin(state.time * 3.4)) * 3;
+        }
+
+        const sinkY = p.dead ? p.deathProgress * 22 : 0;
+        const alpha = p.dead ? Math.max(0.15, 1 - p.deathProgress * 0.85) : 1;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(pos.x, pos.y - 16 + jumpOffsetY + sinkY);
+        ctx.scale(p.scaleX, p.scaleY);
+
+        // Flowing cape
+        ctx.fillStyle = '#e11d48';
+        ctx.beginPath();
+        const wave = Math.sin(state.time * 8) * 4;
+        ctx.moveTo(-6, -4);
+        ctx.lineTo(-18 + wave, 14);
+        ctx.lineTo(2, 10);
+        ctx.closePath();
+        ctx.fill();
+
+        // Body suit
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-9, -6, 18, 22, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // Helmet
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(0, -14, 11, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Glowing explorer visor
+        ctx.fillStyle = p.dead ? '#ef4444' : '#38bdf8';
+        ctx.shadowColor = p.dead ? '#ef4444' : '#38bdf8';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.roundRect(-7, -18, 14, 7, 3.5);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        ctx.restore();
+
+        // Falling rock animation when that hazard triggers
+        if (state.anim.active && !state.anim.isSafe && state.anim.hazardType === 'FALLING_ROCK' && state.anim.t > 0.45) {
+          const rockScreen = worldToScreen(state.anim.endX, state.anim.rockY);
+          ctx.save();
+          ctx.translate(rockScreen.x, rockScreen.y);
+          ctx.fillStyle = '#291a16';
+          ctx.strokeStyle = '#ff5e1a';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function drawParticlesAndEmbers() {
+        // Ambient rising embers
+        for (const e of state.embers) {
+          const sx = width * 0.5 + e.x + Math.sin(state.time * 2 + e.phase) * 14;
+          const sy = e.y;
+          ctx.fillStyle = `rgba(255, ${140 + Math.floor(e.alpha * 100)}, 40, ${e.alpha})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, e.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Dynamic burst particles
+        for (const pt of state.particles) {
+          const pos = worldToScreen(pt.x, pt.y);
+          const ratio = Math.max(0, pt.life / pt.maxLife);
+          ctx.save();
+          ctx.globalAlpha = ratio;
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, pt.r * ratio, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // =========================================================================
+      // 12. MAIN GAME LOOP (60 FPS)
+      // =========================================================================
+      let lastTime = performance.now();
+
+      function update(dt) {
+        state.time += dt;
+
+        // Smooth camera tracking
+        state.cameraX += (state.targetCameraX - state.cameraX) * Math.min(1, dt * 5.2);
+        state.cameraY += (state.targetCameraY - state.cameraY) * Math.min(1, dt * 5.2);
+
+        // Screen shake decay
+        if (state.shakeTime > 0) {
+          state.shakeTime = Math.max(0, state.shakeTime - dt);
+        }
+
+        // Player squash/stretch recovery
+        state.player.scaleX += (1 - state.player.scaleX) * Math.min(1, dt * 10);
+        state.player.scaleY += (1 - state.player.scaleY) * Math.min(1, dt * 10);
+
+        if (state.player.dead) {
+          state.player.deathProgress = Math.min(1, state.player.deathProgress + dt * 1.8);
+          if (state.currentPlatform) {
+            state.currentPlatform.crumble = Math.min(0.6, state.currentPlatform.crumble + dt);
+          }
+        }
+
+        // Active jump animation
+        if (state.anim.active) {
+          state.anim.t += dt / state.anim.duration;
+          const clamped = Math.min(1, state.anim.t);
+          // Smooth ease-in-out
+          const ease = clamped < 0.5
+            ? 2 * clamped * clamped
+            : 1 - Math.pow(-2 * clamped + 2, 2) / 2;
+
+          state.player.x = state.anim.startX + (state.anim.endX - state.anim.startX) * ease;
+          state.player.y = state.anim.startY + (state.anim.endY - state.anim.startY) * ease;
+
+          if (!state.anim.isSafe && state.anim.hazardType === 'FALLING_ROCK' && state.anim.t > 0.45) {
+            const rt = (state.anim.t - 0.45) / 0.55;
+            state.anim.rockY = (state.anim.endY - 360) + rt * 355;
+          }
+
+          if (clamped >= 1) {
+            resolveLanding();
+          }
+        }
+
+        // Update ambient embers
+        for (const e of state.embers) {
+          e.y -= e.vy * dt * (1 + Math.min(1.4, state.step * 0.06));
+          if (e.y < -10) {
+            e.y = height + 10;
+            e.x = (Math.random() - 0.5) * width * 1.1;
+          }
+        }
+
+        // Update dynamic particles
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const pt = state.particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vy += pt.gravity * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) state.particles.splice(i, 1);
+        }
+      }
+
+      function render() {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.save();
+        if (state.shakeTime > 0) {
+          const sx = (Math.random() - 0.5) * state.shakeMag * 2;
+          const sy = (Math.random() - 0.5) * state.shakeMag * 2;
+          ctx.translate(sx, sy);
+        }
+
+        drawLavaBackground(state.time);
+        drawPathConnections();
+
+        // Draw platforms back-to-front
+        for (const p of state.platforms) {
+          drawPlatform(p, p === state.hoveredPlatform);
+        }
+
+        drawPlayer();
+        drawParticlesAndEmbers();
+        ctx.restore();
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // Boot sequence
+      window.onload = () => {
+        resize();
+        initFreshWorld();
+        updateHUD();
+        requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
